@@ -23,6 +23,7 @@ describe('LabTools AI package', () => {
     expect(onlinePrompt).toContain(import.meta.env.VITE_BLENDER_GUIDE_URL || 'https://labtools.studio/ai/blender.md')
     expect(onlinePrompt).not.toContain('Private')
     expect(strFromU8(files['START-HERE.txt'])).toContain('blender.md')
+    expect(strFromU8(files['LICENSE.txt'])).toContain('PolyForm Noncommercial License 1.0.0')
     const instructions = strFromU8(files['blender.md'])
     expect(instructions).not.toContain('https://labtools.studio/ai/')
     const links = [...instructions.matchAll(/\]\(\.\/([^)]+)\)/g)]

@@ -12,6 +12,7 @@ function packAssets(): Plugin {
     apply: 'build',
     async writeBundle({ dir }) {
       if (!dir) return
+      await cp('LICENSE', join(dir, 'LICENSE.txt'))
       await cp('ai', join(dir, 'ai'), { recursive: true })
       const base = join(dir, 'catalog', 'vendorCatalogIndex')
       const json = await readFile(base + '.json')
@@ -24,4 +25,5 @@ function packAssets(): Plugin {
 export default defineConfig({
   plugins: [react(), packAssets()],
   base: './',
+  build: { license: { fileName: 'THIRD-PARTY-LICENSES.md' } },
 })

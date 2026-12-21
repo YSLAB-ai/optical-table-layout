@@ -1,6 +1,6 @@
 # Optical Table Layout
 
-Plan an optical experiment on a 2D breadboard, trace beam paths and estimate the cost of the hardware. This is the standalone edition of the LabTools Studio editor. You can run it locally, change the source or publish it on your own server. The default build includes the component catalog and needs no account, API key or backend.
+Plan an optical experiment on a 2D breadboard, trace beam paths and estimate the cost of the hardware. This is the standalone edition of the LabTools Studio editor. You can run, modify and self-host it for [noncommercial use](#license). The default build includes the component catalog and needs no account, API key or backend.
 
 [Open the editor](https://labtools.studio/optics-layout/) · [Try the ten-part demo](https://labtools.studio/optics-layout/?pilot=1) · [Watch the tutorial (3:38)](https://youtu.be/0C6KkFrDM_g)
 
@@ -73,4 +73,10 @@ This tool helps plan layouts. It does not simulate light propagation or certify 
 
 Run `npm run lint`, `npm test` and `npm run build` before committing. Tests use simulated vendor responses. See [CONTRIBUTING.md](CONTRIBUTING.md) for the maintenance workflow.
 
-Created by Yiwen Song. The code is available under the [MIT License](LICENSE).
+## License
+
+Copyright © 2026 Yiwen Song. Optical Table Layout is available under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+You may run, modify, self-host and share the software for permitted purposes. The license expressly allows use by educational institutions and public research organizations regardless of funding source. Include the license or its official URL when sharing copies. For commercial uses outside the license, obtain separate permission from the copyright holder.
+
+Third-party components retain their own licenses. The production build includes `LICENSE.txt` for this project and `THIRD-PARTY-LICENSES.md` for bundled dependencies.

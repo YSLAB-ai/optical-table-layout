@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from 'fflate'
+import license from '../../LICENSE?raw'
 import guide from '../../ai/blender.md?raw'
 import parts from '../../ai/cad-sourcing.md?raw'
 import mounting from '../../ai/mounting.md?raw'
@@ -37,7 +38,12 @@ Optional local check
 Inspect preflight.py before running it with Python 3.8 or later.
 Run python3 preflight.py layout.json > report.json in a fresh directory.
 It checks schematic references and grid registration. It does not certify fit.
+
+Project license
+LICENSE.txt covers the bundled LabTools guides and checker. Your own layout
+data remains yours.
 `,
+    'LICENSE.txt': license,
     'blender.md': guide,
     'cad-sourcing.md': parts,
     'mounting.md': mounting,

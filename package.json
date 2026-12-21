@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "description": "A lightweight browser-based optical table layout design tool for university labs.",
   "author": "Yiwen Song",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

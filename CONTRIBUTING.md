@@ -2,6 +2,8 @@
 
 Issues and pull requests are welcome. This standalone project receives periodic updates from the LabTools Studio editor. Changes here do not automatically deploy to the hosted site.
 
+Please review the [PolyForm Noncommercial License](LICENSE) before contributing.
+
 Fork the repository, follow the [local setup](README.md#run-locally) and create a branch for your changes. Keep the static build usable without server credentials or any other repository.
 
 Run these checks from the repository root before opening a pull request.

@@ -1,8 +1,10 @@
 # Optical Table Layout
 
-Plan an optical experiment on a 2D breadboard, trace beam paths and estimate the cost of the hardware. This is the standalone edition of the LabTools Studio editor. You can run, modify and self-host it for [noncommercial use](#license). The default build includes the component catalog and needs no account, API key or backend.
+**[Use Optical Table Layout directly on labtools.studio](https://labtools.studio/optics-layout/)** — no installation or account required.
 
-[Open the editor](https://labtools.studio/optics-layout/) · [Try the ten-part demo](https://labtools.studio/optics-layout/?pilot=1) · [Watch the tutorial (3:38)](https://youtu.be/0C6KkFrDM_g)
+Plan an optical experiment on a 2D breadboard, trace beam paths and estimate the cost of the hardware. This is the standalone edition of the LabTools Studio editor. You can run, modify and self-host it for [noncommercial use](#license). The default build includes the component catalog and requires no API key or backend.
+
+[Try the ten-part demo](https://labtools.studio/optics-layout/?pilot=1) · [Watch the tutorial (3:38)](https://youtu.be/0C6KkFrDM_g)
 
 ![Optical Table Layout showing a pump and probe on a breadboard with the component library and beam properties](public/images/optical-table-layout-screenshot.png)
 

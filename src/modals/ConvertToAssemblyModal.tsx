@@ -20,9 +20,9 @@ export default function ConvertToAssemblyModal({
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
             <h2 className="text-sm font-bold text-[#88c988]">Make Assembly</h2>
-            <p className="mt-1 text-[10px] text-[#667]">
-              Replace the stacked components on this hole with one reusable
-              assembly placement.
+            <p className="mt-1 text-xs text-[#a0abc4]">
+              Combine all parts on this hole. Existing assemblies stay intact
+              as subassemblies.
             </p>
           </div>
           <button

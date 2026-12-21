@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 
+import { pilotParts } from '../utils/pilot'
 import { useStore } from '../store'
 import type { Assembly, AssemblyItem } from '../types'
+import { getExcludedSubassemblyIds } from '../utils/assembly'
 
 interface Props {
   assemblyId?: string | null
@@ -9,7 +11,11 @@ interface Props {
 }
 
 export default function AssemblyEditorModal({ assemblyId, onClose }: Props) {
-  const components = useStore((state) => state.components)
+  const library = useStore((state) => state.components)
+  const addComponent = useStore((state) => state.addComponent)
+  const availablePilotParts = pilotParts.filter(part => !library.some(other =>
+    other.id === part.id || (other.supplier === part.supplier && other.partNumber === part.partNumber)))
+  const components = [...library, ...availablePilotParts]
   const assemblies = useStore((state) => state.assemblies)
   const addAssembly = useStore((state) => state.addAssembly)
   const updateAssembly = useStore((state) => state.updateAssembly)
@@ -24,12 +30,13 @@ export default function AssemblyEditorModal({ assemblyId, onClose }: Props) {
   const [selectedComponentId, setSelectedComponentId] = useState(
     components[0]?.id ?? '',
   )
+  const availableAssemblies = useMemo(() => {
+    if (!assemblyId) return assemblies
+    const excluded = getExcludedSubassemblyIds(assemblyId, assemblies)
+    return assemblies.filter((assembly) => !excluded.has(assembly.id))
+  }, [assemblies, assemblyId])
   const [selectedAssemblyId, setSelectedAssemblyId] = useState(
-    assemblies.find((assembly) => assembly.id !== assemblyId)?.id ?? '',
-  )
-
-  const availableAssemblies = assemblies.filter(
-    (assembly) => assembly.id !== assemblyId,
+    availableAssemblies[0]?.id ?? '',
   )
 
   const addItem = (item: AssemblyItem) => {
@@ -48,6 +55,9 @@ export default function AssemblyEditorModal({ assemblyId, onClose }: Props) {
       items,
     }
 
+    for (const part of availablePilotParts) {
+      if (items.some(item => item.type === 'component' && item.refId === part.id)) addComponent(part)
+    }
     if (existingAssembly) {
       updateAssembly(existingAssembly.id, nextAssembly)
     } else {

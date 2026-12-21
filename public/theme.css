@@ -1,0 +1,32 @@
+/* Presentation bridge for the existing utility palette. Canvas colors stay unchanged. */
+body { background: #f6f7f8; color: #283137; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+#root { color-scheme: light; }
+#root [class*="bg-[#"] { background-color: #fff; }
+#root [class*="border-[#"] { border-color: #d6dde0; }
+#root [class*="text-[#"], #root .text-white { color: #566269; }
+#root [class*="text-[#7eb8f7]"], #root [class*="text-[#8fb5dc]"] { color: #087f73; }
+#root [class*="text-[#88c988]"] { color: #187344; }
+#root [class*="text-[#d08b96]"] { color: #ad3443; }
+#root [class*="bg-[#2a3a4a]"], #root [class*="bg-[#1b2738]"] { background-color: #e4f0ed; border-color: #9ebeb5; }
+#root [class*="bg-[#213226]"] { background-color: #e8f2ec; }
+#root [class*="bg-[#22151a]"] { background-color: #fbebed; border-color: #ecc1c7; }
+#root [class*="bg-[#171724]"], #root [class*="bg-[#161622]"], #root [class*="bg-[#151b28]"] { background-color: #f4f6f7; }
+#root [class*="bg-[#0d0d1a]"] { background-color: #0d0d1a; }
+#root [class*="text-[9px]"], #root [class*="text-[10px]"] { font-size: 11px; line-height: 1.5; }
+#root .tracking-wider { letter-spacing: 0; }
+#root button { min-height: 28px; transition: background-color .15s, border-color .15s; }
+#root button:hover:not(:disabled) { background-color: #e9efed; border-color: #9baeb3; }
+#root button:disabled { opacity: .5; }
+#root :focus-visible { outline: 2px solid #087f73; outline-offset: 2px; }
+#root input, #root select, #root textarea { border-radius: 4px; min-height: 30px; }
+#root > div > .h-10 { height: auto; min-height: 52px; flex-wrap: wrap; padding-block: 8px; }
+#root .fixed > .max-w-md { margin: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+#root .shadow-2xl { box-shadow: 0 20px 70px #172c3530; }
+@media (max-width: 760px) {
+  #root > .h-screen { height: auto; min-height: 100dvh; overflow: visible; }
+  #root > div > .flex.min-h-0 { flex-direction: column; overflow: visible; }
+  #root > div > .flex.min-h-0 > .w-56 { width: 100%; max-height: 260px; border: 0; border-bottom: 1px solid #d6dde0; }
+  #root > div > .flex.min-h-0 > .min-w-0 { order: -1; flex: none; height: 400px; }
+  #root .fixed { overflow-y: auto; }
+}
+@media (prefers-reduced-motion: reduce) { #root * { transition: none !important; animation: none !important; } }

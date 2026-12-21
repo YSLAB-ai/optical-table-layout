@@ -10,7 +10,7 @@ import { writePublishedCatalogArtifacts } from './sync-vendor-links.mjs'
 
 const DEFAULT_INPUT = 'scripts/vendor/sample-product-pages.json'
 const DEFAULT_SNAPSHOT_OUTPUT = 'src/data/generated/vendorSnapshot.ts'
-const DEFAULT_CATALOG_INDEX_OUTPUT = 'public/catalog/vendorCatalogIndex.json'
+const DEFAULT_CATALOG_INDEX_OUTPUT = '.catalog-cache/discovered.json'
 const DEFAULT_CATALOG_CACHE_OUTPUT = '.catalog-cache/thorlabs-catalog.json'
 const DEFAULT_NEWPORT_CACHE_OUTPUT = '.catalog-cache/newport-catalog.json'
 const DEFAULT_START_URL = 'algolia:products_en'

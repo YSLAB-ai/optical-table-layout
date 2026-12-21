@@ -28,6 +28,9 @@ export function buildBomCsv(lines: BomLine[]): string {
       'Total',
       'Link',
       'Notes',
+      'Price status',
+      'Last checked (UTC)',
+      'Catalog date (UTC)',
     ]),
     ...lines.map((line) =>
       joinCsvRow([
@@ -35,10 +38,14 @@ export function buildBomCsv(lines: BomLine[]): string {
         line.name,
         line.supplier,
         line.quantity,
-        (line.unitCents / 100).toFixed(2),
-        (line.totalCents / 100).toFixed(2),
+        line.unitCents > 0 || line.priceLocked ? (line.unitCents / 100).toFixed(2) : null,
+        line.unitCents > 0 || line.priceLocked ? (line.totalCents / 100).toFixed(2) : null,
         line.url,
         line.notes,
+        line.priceLocked ? 'Manual' : line.unitCents <= 0 ? 'Unpriced' :
+          line.priceUnavailable ? 'Last known' : line.priceCheckedAt ? 'USD list' : line.priceAsOf ? 'Catalog' : 'Saved',
+        line.priceCheckedAt ?? '',
+        line.priceAsOf ?? '',
       ]),
     ),
   ]

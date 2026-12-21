@@ -31,20 +31,21 @@ export function normalizePartNumber(partNumber: string): string {
 
 export function detectVendorFromUrl(url: URL): SupportedVendor | null {
   const hostname = url.hostname.toLowerCase()
+  const matches = (domain: string) => hostname === domain || hostname.endsWith('.' + domain)
 
-  if (hostname.includes('thorlabs.com')) {
+  if (matches('thorlabs.com')) {
     return 'Thorlabs'
   }
 
-  if (hostname.includes('newport.com')) {
+  if (matches('newport.com')) {
     return 'Newport'
   }
 
-  if (hostname.includes('coherent.com')) {
+  if (matches('coherent.com')) {
     return 'Coherent'
   }
 
-  if (hostname.includes('lightcon.com') || hostname.includes('lightconversion.com')) {
+  if (matches('lightcon.com') || matches('lightconversion.com')) {
     return 'Light Conversion'
   }
 
@@ -58,7 +59,11 @@ export function extractPartNumberFromUrl(url: URL): string {
     const explicit =
       url.searchParams.get('partnumber') ?? url.searchParams.get('pn') ?? ''
 
-    return normalizePartNumber(explicit)
+    const item = /^\/item\/([^/]+)\/?$/i.exec(url.pathname)?.[1] ?? ''
+    const sku = normalizePartNumber(decodeURIComponent(item).replaceAll('_', '/') || explicit)
+    if (sku === 'X-CITE200') return 'X-CITE 200'
+    if (sku === 'YB-COMPRESSOR') return 'YB–COMPRESSOR'
+    return sku
   }
 
   if (supplier === 'Newport') {
@@ -71,7 +76,7 @@ export function extractPartNumberFromUrl(url: URL): string {
         return pathnameSegments[index - 1]?.toLowerCase() === 'p'
       }) ?? url.searchParams.get('pn') ?? ''
 
-    return normalizePartNumber(productSegment)
+    return normalizePartNumber(decodeURIComponent(productSegment).replaceAll('--','/'))
   }
 
   if (supplier === 'Coherent' || supplier === 'Light Conversion') {
@@ -100,6 +105,7 @@ export function extractPartNumberFromUrl(url: URL): string {
 export function parseProductUrl(rawUrl: string): ParsedProductUrl | null {
   try {
     const normalizedUrl = new URL(rawUrl.trim())
+    if (!['https:', 'http:'].includes(normalizedUrl.protocol)) return null
     const supplier = detectVendorFromUrl(normalizedUrl)
 
     return {
@@ -178,6 +184,7 @@ export function buildImportedComponent(
     color: inferCatalogColor(normalizedPartNumber),
     url: input.url.trim(),
     priceCents: input.priceCents,
+    ...(input.priceCents > 0 ? { priceLocked: true } : {}),
     notes,
     specs: {},
     source: {

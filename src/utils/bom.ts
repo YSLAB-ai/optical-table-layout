@@ -1,3 +1,4 @@
+import { linkedSku } from './pilot'
 import type { Assembly, Component, Placement } from '../types'
 import { expandAssemblyComponents } from './assembly'
 
@@ -11,6 +12,11 @@ export interface BomLine {
   totalCents: number
   url: string
   notes: string
+  linkedSku?: string
+  priceAsOf?: string
+  priceUnavailable?: boolean
+  priceLocked?: boolean
+  priceCheckedAt?: string
 }
 
 export function computeBom(
@@ -58,6 +64,11 @@ export function computeBom(
       totalCents: component.priceCents * quantity,
       url: component.url,
       notes: component.notes,
+      linkedSku: linkedSku(component),
+      priceAsOf: component.priceAsOf,
+      priceUnavailable: component.priceUnavailable,
+      priceLocked: component.priceLocked,
+      priceCheckedAt: component.priceCheckedAt,
     })
   }
 

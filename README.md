@@ -1,125 +1,76 @@
 # Optical Table Layout
 
-Use it online at [labtools.studio/optics-layout](https://labtools.studio/optics-layout/).
+Plan an optical experiment on a 2D breadboard, trace beam paths and estimate the cost of the hardware. This is the standalone edition of the LabTools Studio editor. You can run it locally, change the source or publish it on your own server. The default build includes the component catalog and needs no account, API key or backend.
 
-## How To Use
+[Open the editor](https://labtools.studio/optics-layout/) · [Try the ten-part demo](https://labtools.studio/optics-layout/?pilot=1) · [Watch the tutorial (3:38)](https://youtu.be/0C6KkFrDM_g)
 
-1. Open the online app or run it locally with `npm run dev`.
-2. Use **Table** to set the table size, hole spacing, margins, and units.
-3. Search the component library by part number, name, vendor, or category.
-4. Drag components from the library onto the 2D optical table canvas.
-5. Use **Draw** to create a custom footprint when a part is not in the catalog.
-6. Use **Beam** to draw beam paths; select a beam to edit label, wavelength, color, line style, polarization, and power metadata.
-7. Select placed components to inspect, rotate, move, delete, or convert stacked parts into an assembly.
-8. Open the BOM drawer to review part quantities, estimated totals, and overlap warnings.
-9. Export your work as BOM CSV, beam CSV, layout SVG, layout PNG, or layout JSON.
-10. Use **Save JSON** and **Load** to move layouts between browsers or machines. The browser also autosaves locally.
+![Optical Table Layout showing a pump and probe on a breadboard with the component library and beam properties](public/images/optical-table-layout-screenshot.png)
 
-![Optical Table Layout hero](public/images/optical-table-layout-hero.png)
+The tutorial and screenshot use a simplified pump–probe example. The layout and parts list have not been validated for construction.
 
-The hero image in this README is AI-generated for demonstration purposes. The actual app is a 2D optical table layout planner, not a 3D renderer or optical simulation package.
+## Run locally
 
-Optical Table Layout is a lightweight browser-based layout design tool for university labs. It helps plan optical table and breadboard layouts, organize parts, sketch beam paths, and export planning artifacts before assembling a setup in the lab.
+Use Node.js 24 with npm. From a terminal, run
 
-This is a layout and documentation tool. It does not perform optical propagation, optomechanical tolerance analysis, Gaussian beam modeling, ray tracing, polarization modeling, or other optical simulation.
-
-Created by Yiwen Song - Postdoc at Penn State University.
-
-## Features
-
-- Configurable optical table dimensions, hole spacing, margins, and units.
-- Drag-and-drop component placement on a hole-grid table canvas.
-- Component library with built-in vendor-style catalog entries and searchable published catalog data.
-- Custom components created by drawing footprints directly on the table.
-- Product-link assisted import for adding vendor parts to the local component library.
-- Beam path drawing with editable labels, wavelength, color, line style, polarization, and power metadata.
-- Properties panel for inspecting, moving, rotating, and deleting selected components, assemblies, and beam paths.
-- Assembly workflow for grouping repeated component stacks or reusable sub-layouts.
-- Bill of materials drawer with quantity rollups, supplier/part metadata, estimated totals, and overlap warnings.
-- Exports for BOM CSV, beam CSV, layout SVG, layout PNG, and full layout JSON.
-- JSON load/save workflow for moving layouts between browsers or machines.
-- Browser autosave using local storage, with a fresh-start action for clearing the current saved layout.
-
-## Preview
-
-![Optical Table Layout preview](public/images/optical-table-layout-screenshot.png)
-
-The preview image is an actual screenshot of the 2D layout interface.
-
-## Who It Is For
-
-Optical Table Layout is intended for research groups, teaching labs, and student projects that need a practical way to sketch table layouts and keep purchasing/layout notes together. It is useful for early planning, lab communication, and setup documentation.
-
-Use the generated layout and BOM as planning aids only. Catalog prices and estimated totals may be incomplete, stale, region-dependent, or otherwise inaccurate; check current pricing and availability with the actual vendor before purchasing. Verify dimensions, part compatibility, mounting constraints, safety requirements, and optical performance with the original vendor documentation and appropriate optical analysis.
-
-## Development
-
-Requirements:
-
-- Node.js
-- npm
-
-Install dependencies:
-
-```bash
-npm install
-```
-
-Run the development server:
-
-```bash
+```sh
+git clone https://github.com/YSLAB-ai/optical-table-layout.git
+cd optical-table-layout
+npm ci
 npm run dev
 ```
 
-Build the app:
+Open the local URL printed by Vite. Add `?pilot=1` to open the ten-part example. Its autosave is separate from your normal layout.
 
-```bash
+## Deploy your own copy
+
+```sh
 npm run build
-```
-
-Preview a production build:
-
-```bash
 npm run preview
 ```
 
-Run tests:
+Publish the **contents of `dist/`** to a static web host. For a host that builds from Git, use the repository root, the build command `npm ci && npm run build`, and the output directory `dist`. Relative paths work at the site root and in subdirectories such as `/optical-table-layout/`. Use HTTPS or localhost and open the directory URL with a trailing slash.
 
-```bash
-npm test
+Keep the generated `catalog/` folder. The build compresses the catalog into a binary asset that the browser unpacks on demand. Serve the `.bin` file as ordinary binary data without setting a gzip content-encoding header. The source JSON remains editable.
+
+### Optional live US prices
+
+Static deployments use saved USD prices and user quotes. For on-demand price checks, run the included Node server from the repository after building the app.
+
+```sh
+npm run build
+npm run start:prices
 ```
 
-Run linting:
+Open [localhost:3000](http://127.0.0.1:3000/). The server uses `HOST` and `PORT` if set. For a shared deployment, keep the project on the server, expose only the Node service behind an HTTPS reverse proxy at the site root, and apply access and request limits appropriate for your lab.
 
-```bash
-npm run lint
-```
+This mode checks eligible Thorlabs and Newport models as the bill of materials changes. The browser sends supplier names and part numbers to the local service. It queries the vendors and caches successful results for six hours. **Refresh prices** can recheck after five minutes. Locked quotes stay fixed. Failed requests retain the last known prices. See [catalog maintenance](docs/catalog.md) to update the saved prices on a static deployment.
 
-## Catalog Data
+## Plan an experiment
 
-The repository includes a generated catalog index under `public/catalog/vendorCatalogIndex.json` so the app can search catalog-style component data locally after build. The scripts under `scripts/` refresh the generated data from maintained vendor-source snapshots and catalog crawls.
+1. Set the table dimensions, hole spacing, margins and units under **Table**.
+2. Find a part by model number or use **Import Product Link**. Drag the part onto a mounting hole. Use **Draw** for a custom footprint.
+3. Place a holder, post and mirror mount on the same hole and convert the stack into an assembly. Existing assemblies can be combined with individual components or other assemblies.
+4. Select **Beam**, click the path points and double-click to finish. Select the beam to edit its wavelength, line style, polarization and power.
+5. Open **BOM** to check quantities, dated prices and unpriced items. Export parts and beams as CSV or the drawing as SVG or PNG.
+6. Use **Save JSON** and **Load** to move a project between browsers or installations. Autosave stays in the current browser.
 
-The Thorlabs catalog sync script requires an Algolia search API key supplied through the environment:
+**Generate with AI** prepares a JSON file and a prompt for an external agent with Blender access. **Download AI package** bundles the layout, [engineering guides](ai/blender.md) and an optional Python checker. The editor creates the ZIP locally. Review your layout notes and custom parts before sharing it with an agent.
 
-```bash
-ALGOLIA_SEARCH_API_KEY=... npm run sync:thorlabs:sitemap
-```
+The copied prompt links to the public LabTools guide by default so an agent can read it even when the editor is running on localhost. To point it to your own published guide, set `VITE_BLENDER_GUIDE_URL` in `.env.local` before building. The ZIP always uses the local [guide files](ai).
 
-Useful scripts:
+This tool helps plan layouts. It does not simulate light propagation or certify mechanical fit. Check vendor drawings, mounting holes, clearances, beam heights, optical performance and laser safety before building. Confirm prices and availability with suppliers.
 
-```bash
-npm run sync:catalog:weekly
-npm run sync:vendors:snapshot
-```
+## Modify the editor
 
-Vendor names and part numbers are used only as catalog metadata for layout planning.
+| Change | Start here |
+| --- | --- |
+| Table, placements and beam drawing | [src/canvas](src/canvas) |
+| Toolbar, library, properties and BOM | [src/panels](src/panels) |
+| State, JSON persistence and assemblies | [src/store](src/store), [src/types](src/types), [src/utils/assembly.ts](src/utils/assembly.ts) |
+| Catalog data and footprint rules | [docs/catalog.md](docs/catalog.md), [scripts/vendor](scripts/vendor) |
+| Blender prompt and package contents | [src/utils/aiExport.ts](src/utils/aiExport.ts), [ai](ai) |
+| Site colors and typography | [public/theme.css](public/theme.css) |
 
-## Maintenance Model
+Run `npm run lint`, `npm test` and `npm run build` before committing. Tests use simulated vendor responses. See [CONTRIBUTING.md](CONTRIBUTING.md) for the maintenance workflow.
 
-The LabTools Studio website repository is the maintained source of truth for the deployed app. This public repository is intended as a shareable copy/export of the optical table layout tool.
-
-When refreshing this public copy from the website source, keep the public repository files standalone: the Vite build should output to `dist/`, and generated README images should stay under `public/images/`.
-
-## License
-
-MIT License. See [LICENSE](LICENSE).
+Created by Yiwen Song. The code is available under the [MIT License](LICENSE).

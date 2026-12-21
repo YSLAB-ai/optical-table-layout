@@ -95,17 +95,25 @@ export function normalizeComponent(component: Component): Component {
     importedFromUrl: component.url || undefined,
   }
 
+  // The product-link importer previously stored user-entered prices without
+  // an explicit lock. A saved quote should survive the first catalog refresh.
+  const manualImport =
+    source.kind === 'imported' &&
+    (source.importedFromUrl || component.id.startsWith('import-')) &&
+    component.priceCents > 0 &&
+    !component.priceCheckedAt &&
+    component.priceLocked === undefined
+
   return {
     ...component,
+    ...(manualImport ? { priceLocked: true } : {}),
     category: component.category || inferCatalogCategory(component.partNumber),
     specs: component.specs ?? {},
     source: {
       ...source,
-      catalogKey:
-        source.catalogKey ??
-        (source.kind === 'drawn'
-          ? undefined
-          : buildCatalogKey(component.supplier, component.partNumber)),
+      catalogKey: source.kind === 'drawn'
+        ? undefined
+        : buildCatalogKey(component.supplier, component.partNumber),
     },
     reviewStatus:
       component.reviewStatus ??
@@ -164,7 +172,7 @@ function getCatalogSearchScore(
     return 220
   }
 
-  if (name.includes(normalizedQuery)) {
+  if (name.includes(normalizedQuery) || (name === partNumber && component.notes?.toLowerCase().includes(normalizedQuery))) {
     return 200
   }
 
@@ -198,6 +206,13 @@ export function rankCatalogSearchResults(
     )
     .map((entry) => entry.component)
 }
+
+// Earlier versions shipped these example amounts, including a parser fixture.
+// Only discard exact, undated defaults on built-ins for which there is no quote.
+const starterAmounts = new Map<string, number>([
+  ['nw-ph1',1450], ['nw-ph2',1550], ['nw-05bc16pb-2',24500], ['tl-id08',3450],
+  ['tl-ph05',1070], ['tl-polaris-k1',34500], ['snapshot-newport-m-u100',41000],
+])
 
 export function relinkLayoutToCatalog(
   layout: LayoutState,
@@ -233,6 +248,8 @@ export function relinkLayoutToCatalog(
   )
   const refIdMap = new Map<string, string>()
   const components = layout.components.reduce<Component[]>((kept, component) => {
+    if (component.isBuiltIn && !referencedComponentIds.has(component.id)) return kept
+
     const normalized = normalizeComponent(component)
     const candidate =
       (normalized.source.catalogKey
@@ -248,6 +265,38 @@ export function relinkLayoutToCatalog(
       normalized.source.kind !== 'drawn' &&
       normalized.supplier !== 'Custom'
     ) {
+      // Catalog synchronization must not resize an existing drawing or move
+      // its mounting point. A newer list price can still follow the SKU.
+      const geometryChanged =
+        normalized.widthMm !== candidate.widthMm ||
+        normalized.heightMm !== candidate.heightMm ||
+        normalized.anchorOffsetX !== candidate.anchorOffsetX ||
+        normalized.anchorOffsetY !== candidate.anchorOffsetY
+      const familyPage = candidate.supplier === 'Newport' && candidate.url?.includes('/f/')
+      const placeholderPrice = normalized.isBuiltIn && !normalized.priceCheckedAt &&
+        !normalized.priceAsOf && starterAmounts.get(normalized.id) === normalized.priceCents
+      const keepPrice =
+        normalized.priceLocked ||
+        (!familyPage && !placeholderPrice && normalized.priceCents > 0 &&
+          (candidate.priceCents <= 0 ||
+            Date.parse(normalized.priceCheckedAt ?? normalized.priceAsOf ?? '') >
+              (Date.parse(candidate.priceCheckedAt ?? candidate.priceAsOf ?? '') || 0)))
+
+      const customizedImport = normalized.source.kind === 'imported' && !normalized.isBuiltIn &&
+        (normalized.name !== candidate.name || normalized.notes !== candidate.notes)
+      if (keepPrice || geometryChanged || customizedImport) {
+        kept.push(keepPrice ? normalized : {
+          ...normalized,
+          priceCents: candidate.priceCents,
+          priceCheckedAt: candidate.priceCheckedAt,
+          priceAsOf: candidate.priceAsOf,
+          priceUnavailable: candidate.priceUnavailable,
+          priceLocked: false,
+          url: candidate.url || normalized.url,
+        })
+        return kept
+      }
+
       refIdMap.set(component.id, candidate.id)
       return kept
     }

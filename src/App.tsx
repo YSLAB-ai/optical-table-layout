@@ -13,6 +13,7 @@ import {
 import { loadPublishedCatalogIndex } from './utils/catalogIndex'
 
 export default function App() {
+  const layoutRevision = useStore(state => state.layoutRevision)
   const showTableConfig = useStore((state) => state.showTableConfig)
   const components = useStore((state) => state.components)
   const deleteSelected = useStore((state) => state.deleteSelected)
@@ -65,7 +66,7 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [hydratePublishedCatalogIndex, needsPublishedCatalogHydration])
+  }, [hydratePublishedCatalogIndex, needsPublishedCatalogHydration, layoutRevision])
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden">
@@ -87,7 +88,7 @@ export default function App() {
         </div>
       </div>
 
-      <BomStrip />
+      <BomStrip key={layoutRevision} />
     </div>
   )
 }

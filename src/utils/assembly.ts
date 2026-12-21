@@ -44,15 +44,13 @@ export interface PlacementSummary {
   inspection: InspectionNode
 }
 
-export interface HoleStackItemSummary {
-  refId: string
-  partNumber: string
+export interface HoleStackItemSummary extends AssemblyItem {
+  partNumber?: string
   name: string
-  quantity: number
   totalCents: number
 }
 
-export function getSameHoleComponentPlacements(
+export function getSameHolePlacements(
   placementId: string,
   placements: Placement[],
 ): Placement[] {
@@ -60,7 +58,6 @@ export function getSameHoleComponentPlacements(
 
   if (
     !target ||
-    target.type !== 'component' ||
     target.holeCol === undefined ||
     target.holeRow === undefined
   ) {
@@ -69,7 +66,6 @@ export function getSameHoleComponentPlacements(
 
   return placements.filter(
     (placement) =>
-      placement.type === 'component' &&
       placement.holeCol === target.holeCol &&
       placement.holeRow === target.holeRow,
   )
@@ -78,58 +74,74 @@ export function getSameHoleComponentPlacements(
 export function buildAssemblyItemsFromPlacements(
   placements: Placement[],
 ): AssemblyItem[] {
-  const quantities = new Map<string, number>()
+  const items = new Map<string, AssemblyItem>()
 
-  for (const placement of placements) {
-    quantities.set(placement.refId, (quantities.get(placement.refId) ?? 0) + 1)
+  for (const { type, refId } of placements) {
+    const key = `${type}:${refId}`
+    const existing = items.get(key)
+    if (existing) existing.quantity += 1
+    else items.set(key, { type, refId, quantity: 1 })
   }
 
-  return [...quantities.entries()].map(([refId, quantity]) => ({
-    type: 'component',
-    refId,
-    quantity,
-  }))
+  return [...items.values()]
 }
 
 export function canConvertHoleStackToAssembly(
   placements: Placement[],
   placementId: string,
 ): boolean {
-  return getSameHoleComponentPlacements(placementId, placements).length >= 2
+  return getSameHolePlacements(placementId, placements).length >= 2
 }
 
-export function summarizeHoleComponentStack(
+export function summarizeHoleStack(
   placementId: string,
   placements: Placement[],
   components: Component[],
+  assemblies: Assembly[],
 ): HoleStackItemSummary[] {
-  const grouped = new Map<string, HoleStackItemSummary>()
+  const stack = getSameHolePlacements(placementId, placements)
+  const items = buildAssemblyItemsFromPlacements(stack)
 
-  for (const placement of getSameHoleComponentPlacements(placementId, placements)) {
-    const component = getComponentById(placement.refId, components)
-
-    if (!component) {
-      continue
+  return items.map((item) => {
+    if (item.type === 'assembly') {
+      const child = buildAssemblyInspectionTree(item.refId, components, assemblies)
+      return {
+        ...item,
+        name: child?.name ?? item.refId,
+        totalCents: (child?.totalCents ?? 0) * item.quantity,
+      }
     }
 
-    const existing = grouped.get(component.id)
-
-    if (existing) {
-      existing.quantity += 1
-      existing.totalCents += component.priceCents
-      continue
+    const component = getComponentById(item.refId, components)
+    return {
+      ...item,
+      name: component?.name ?? item.refId,
+      partNumber: component?.partNumber,
+      totalCents: (component?.priceCents ?? 0) * item.quantity,
     }
+  })
+}
 
-    grouped.set(component.id, {
-      refId: component.id,
-      partNumber: component.partNumber,
-      name: component.name,
-      quantity: 1,
-      totalCents: component.priceCents,
-    })
+// Inserting the edited assembly or any of its ancestors would create a cycle.
+export function getExcludedSubassemblyIds(
+  assemblyId: string,
+  assemblies: Assembly[],
+): Set<string> {
+  const parents = new Map<string, string[]>()
+  for (const assembly of assemblies) {
+    for (const item of assembly.items) {
+      if (item.type !== 'assembly') continue
+      const list = parents.get(item.refId) ?? []
+      list.push(assembly.id)
+      parents.set(item.refId, list)
+    }
   }
 
-  return [...grouped.values()]
+  const excluded = new Set([assemblyId])
+  for (const child of excluded) {
+    for (const parent of parents.get(child) ?? []) excluded.add(parent)
+  }
+  return excluded
 }
 
 interface LeafEntry {

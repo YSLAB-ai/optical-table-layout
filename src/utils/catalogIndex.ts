@@ -1,3 +1,5 @@
+import { gunzipSync, strFromU8 } from 'fflate'
+import { publishedPart } from './pilot'
 import type { Component } from '../types'
 import { buildCatalogKey, normalizeComponent } from './catalog'
 
@@ -22,7 +24,7 @@ function getCatalogIdentity(component: Component): string {
 
 export async function loadPublishedCatalogIndex(
   fetchImpl: typeof fetch = fetch,
-  url = `${import.meta.env.BASE_URL}catalog/vendorCatalogIndex.json`,
+  url = import.meta.env.BASE_URL + 'catalog/vendorCatalogIndex.' + (import.meta.env.PROD ? 'bin' : 'json'),
 ): Promise<PublishedCatalogIndex> {
   if (!publishedCatalogIndexPromise) {
     publishedCatalogIndexPromise = (async () => {
@@ -32,11 +34,13 @@ export async function loadPublishedCatalogIndex(
         throw new Error(`Failed to load catalog index: ${response.status}`)
       }
 
-      const payload = (await response.json()) as PublishedCatalogIndex
+      const payload: PublishedCatalogIndex = url.endsWith('.bin')
+        ? JSON.parse(strFromU8(gunzipSync(new Uint8Array(await response.arrayBuffer()))))
+        : await response.json()
 
       return {
         ...payload,
-        components: (payload.components ?? []).map(normalizeComponent),
+        components: (payload.components ?? []).map(publishedPart),
       }
     })().catch((error) => {
       publishedCatalogIndexPromise = null

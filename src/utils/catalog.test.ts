@@ -128,6 +128,46 @@ describe('rankCatalogSearchResults', () => {
 })
 
 describe('relinkLayoutToCatalog', () => {
+  it('matches the actual part and preserves newer dated estimates even with a stale saved key', () => {
+    const saved = { ...km100, source: { ...km100.source, catalogKey: builtInComponent.source.catalogKey },
+      priceCents: 10000, priceAsOf: '2026-08-01', id: 'saved' }
+    const layout: LayoutState = {
+      version: 1, table: DEFAULT_TABLE_CONFIG, components: [saved], assemblies: [], beamPaths: [],
+      placements: [{ id: 'p', type: 'component', refId: 'saved', x: 0, y: 0, rotation: 0, label: '' }],
+    }
+    const catalog = [builtInComponent, { ...km100, priceAsOf: '2026-04-01' }]
+    const preserved = relinkLayoutToCatalog(layout, catalog)
+    expect(preserved.components[0].priceCents).toBe(10000)
+    expect(preserved.components[0].source.catalogKey).toBe(km100.source.catalogKey)
+    const relinked = relinkLayoutToCatalog(layout, [builtInComponent, { ...km100, priceAsOf: '2026-09-01' }])
+    expect(relinked.placements[0].refId).toBe(km100.id)
+  })
+
+  it('drops obsolete family estimates and preserves locked quotes', () => {
+    const current: Component = { ...km100, supplier: 'Newport', partNumber: 'SERIES',
+      id: 'new', url: 'https://www.newport.com/f/series', priceCents: 0, priceUnavailable: true }
+    const layout: LayoutState = {
+      version: 1, table: DEFAULT_TABLE_CONFIG, assemblies: [], beamPaths: [],
+      components: [{ ...current, id: 'saved', priceCents: 500 }],
+      placements: [{ id: 'p', type: 'component', refId: 'saved', x: 0, y: 0, rotation: 0, label: '' }],
+    }
+    expect(relinkLayoutToCatalog(layout,[current]).placements[0].refId).toBe('new')
+    layout.components[0].priceLocked = true
+    expect(relinkLayoutToCatalog(layout,[current]).components[0].priceCents).toBe(500)
+  })
+
+  it('removes legacy starter prices only when the amount matches the undated example', () => {
+    const current: Component = { ...km100, partNumber: 'PH05', id: 'tl-ph05', priceCents: 0 }
+    const layout: LayoutState = {
+      version: 1, table: DEFAULT_TABLE_CONFIG, assemblies: [], beamPaths: [],
+      components: [{ ...current, priceCents: 1070 }],
+      placements: [{ id: 'p', type: 'component', refId: current.id, x: 0, y: 0, rotation: 0, label: '' }],
+    }
+    expect(relinkLayoutToCatalog(layout,[current]).components).toEqual([])
+    layout.components[0].priceCents = 1030
+    expect(relinkLayoutToCatalog(layout,[current]).components[0].priceCents).toBe(1030)
+  })
+
   it('relinks a saved imported/catalog component to the latest built-in catalog entry', () => {
     const savedComponent: Component = {
       ...builtInComponent,
@@ -163,5 +203,12 @@ describe('relinkLayoutToCatalog', () => {
 
     expect(result.components).toEqual([])
     expect(result.placements[0]?.refId).toBe('snapshot-thorlabs-polaris-k1e3')
+
+    const annotated = { ...savedComponent, name: 'Pump steering', notes: 'Leave room for the iris' }
+    const updated = relinkLayoutToCatalog({ ...layout, components: [annotated] }, [builtInComponent])
+    expect(updated.placements[0]?.refId).toBe(annotated.id)
+    expect(updated.components[0]).toMatchObject({
+      name: annotated.name, notes: annotated.notes, priceCents: builtInComponent.priceCents,
+    })
   })
 })

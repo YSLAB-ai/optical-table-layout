@@ -27,3 +27,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local settings and Python checks
+.env
+.env.*
+__pycache__/

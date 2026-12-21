@@ -1,3 +1,4 @@
+import { gzipSync, strToU8 } from 'fflate'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Component } from '../types'
@@ -50,6 +51,14 @@ describe('loadPublishedCatalogIndex', () => {
     expect(fetchMock).toHaveBeenCalledWith('/catalog/vendorCatalogIndex.json')
     expect(result.publishedAt).toBe('2026-04-03T12:00:00.000Z')
     expect(result.components[0]?.source.catalogKey).toBe('thorlabs:km100')
+  })
+
+  it('reads the packed catalog from a static site subdirectory', async () => {
+    const rows = { components: [fallbackKm100] }
+    const packed = gzipSync(strToU8(JSON.stringify(rows)))
+    const fetchMock = vi.fn().mockResolvedValue(new Response(packed))
+    const result = await loadPublishedCatalogIndex(fetchMock, './catalog/vendorCatalogIndex.bin')
+    expect(result.components[0]?.partNumber).toBe('KM100')
   })
 
   it('reuses the in-flight published catalog request so multiple callers do not refetch it', async () => {

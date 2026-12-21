@@ -1,3 +1,4 @@
+import ProductLink from './ProductLink'
 import type { DragEvent } from 'react'
 
 import type { Component } from '../types'
@@ -13,6 +14,11 @@ export default function ComponentItem({
   showVendorBadge = false,
   showSearchMeta = false,
 }: Props) {
+  const description = component.name === component.partNumber && component.notes ? component.notes : component.name
+  const price = component.priceCents > 0 || component.priceLocked
+    ? '$' + (component.priceCents / 100).toFixed(2) : 'Unpriced'
+  const faceOnly = /face only|unmounted optic face/i.test(component.dimensionNote ?? '')
+  const schematic = component.dimensionSource === 'schematic' || (!component.dimensionSource && component.isBuiltIn)
   const handleDragStart = (event: DragEvent<HTMLDivElement>) => {
     event.dataTransfer.setData('componentId', component.id)
     event.dataTransfer.setData('componentJson', JSON.stringify(component))
@@ -26,7 +32,7 @@ export default function ComponentItem({
       className={`group flex cursor-grab select-none gap-2 px-3 hover:bg-[#2a2a3a] active:cursor-grabbing ${
         showSearchMeta ? 'items-start py-2' : 'items-center py-1.5'
       }`}
-      title={`${component.name} - $${(component.priceCents / 100).toFixed(2)}`}
+      title={[description, price, component.priceCheckedAt || component.priceAsOf, component.dimensionNote].filter(Boolean).join(' · ')}
     >
       <div
         className="h-3 w-3 flex-shrink-0 rounded-sm border border-white/10"
@@ -34,28 +40,35 @@ export default function ComponentItem({
       />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate text-[10px] text-[#aaa] group-hover:text-[#ccc]">
-            {component.partNumber}
+          <span className="truncate text-[11px] text-[#b5c4de]">
+            <ProductLink url={component.url} partNumber={component.partNumber} />
           </span>
-          {showVendorBadge ? (
-            <span className="rounded border border-[#314766] bg-[#182130] px-1.5 py-0.5 text-[8px] uppercase tracking-wider text-[#8fb5dc]">
-              {component.supplier}
-            </span>
-          ) : null}
+          {component.dimensionSource && (
+            <span className="ml-auto shrink-0 text-[10px] tabular-nums text-[#96d9a9]">{price}</span>
+          )}
         </div>
         <div
           className={`mt-0.5 truncate ${
-            showSearchMeta ? 'text-[9px] text-[#9ba7c2]' : 'text-[9px] text-[#556]'
+            showSearchMeta ? 'text-[10px] text-[#adbbd0]' : 'text-[9px] text-[#8997ad]'
           }`}
         >
-          {component.name}
+          {description}
         </div>
         {showSearchMeta ? (
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-[8px] uppercase tracking-wider text-[#5f6e8b]">
-            <span>{component.category}</span>
-            <span>
-              {component.widthMm} x {component.heightMm} mm
-            </span>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-[9px] text-[#94a8bf]">
+            {showVendorBadge ? (
+              <span className="rounded border border-[#314766] bg-[#182130] px-1.5 py-0.5 text-[8px] uppercase tracking-wider text-[#8fb5dc]">
+                {component.supplier}
+              </span>
+            ) : null}
+            {schematic ? <span>Size unverified</span> : (
+              <>
+                <span>{component.widthMm} × {component.heightMm} mm</span>
+                <span>{faceOnly ? 'Face only' : component.dimensionSource === 'cad' ? 'CAD estimate'
+                  : component.dimensionSource === 'title' ? 'Nominal'
+                    : component.dimensionSource === 'spec' ? 'Spec' : component.category}</span>
+              </>
+            )}
           </div>
         ) : null}
       </div>

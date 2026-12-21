@@ -33,6 +33,13 @@ export interface Component {
   color: string
   url: string
   priceCents: number
+  priceLocked?: boolean
+  priceCheckedAt?: string
+  priceAsOf?: string
+  priceUnavailable?: boolean
+  verticalMm?: number
+  dimensionSource?: 'title' | 'cad' | 'spec' | 'schematic'
+  dimensionNote?: string
   notes: string
   specs: Record<string, string | number | boolean | null>
   source: ComponentSource

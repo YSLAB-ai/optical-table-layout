@@ -1,5 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
+import type { Component } from '../types'
+import { loadPublishedCatalogIndex } from '../utils/catalogIndex'
+import { pilotPart } from '../utils/pilot'
 import { useStore } from '../store'
 import {
   buildImportedComponent,
@@ -7,6 +10,13 @@ import {
   parseProductUrl,
   type ImportSupplier,
 } from '../utils/vendorImport'
+
+const dimensionLabels = {
+  schematic: 'Schematic size only',
+  cad: 'CAD estimate',
+  spec: 'Manufacturer specifications',
+  title: 'Nominal dimensions from product title',
+}
 
 interface Props {
   onClose: () => void
@@ -19,30 +29,56 @@ export default function ProductLinkImportModal({ onClose }: Props) {
   const [url, setUrl] = useState('')
   const [supplier, setSupplier] = useState<ImportSupplier>('Custom')
   const [partNumber, setPartNumber] = useState('')
-  const [name, setName] = useState('')
-  const [widthMm, setWidthMm] = useState('25')
-  const [heightMm, setHeightMm] = useState('25')
+  const [customName, setName] = useState<string>()
+  const [customWidth, setWidthMm] = useState<string>()
+  const [customDepth, setHeightMm] = useState<string>()
+  const [lookup, setLookup] = useState<Component | 'loading' | 'missing' | 'offline' | null>(null)
+  const request = useRef(0)
   const [price, setPrice] = useState('')
   const [notes, setNotes] = useState('')
 
   const parsed = useMemo(() => parseProductUrl(url), [url])
+  const linked = typeof lookup === 'object' ? lookup : null
+  const loading = lookup === 'loading'
+  // Keep typed values independent from catalog defaults so a delayed response
+  // cannot overwrite a quote, name or dimensions entered during detection.
+  const name = customName ?? linked?.name ?? partNumber
+  const widthMm = customWidth ?? String(linked?.widthMm || 25)
+  const heightMm = customDepth ?? String(linked?.heightMm || 25)
+  const asOf = linked?.priceCheckedAt ?? linked?.priceAsOf
+  const matchesSize = linked && Number(widthMm) === linked.widthMm && Number(heightMm) === linked.heightMm
+  const listed = linked && linked.priceCents > 0
+  const validPrice = !price || (Number.isFinite(Number(price)) && Number(price) >= 0)
   const duplicate = useMemo(
     () => findExistingImportedComponent(components, supplier, partNumber),
     [components, partNumber, supplier],
   )
 
-  const applyDetectedValues = () => {
-    if (!parsed) {
+  function clearLookup() {
+    request.current++
+    setLookup(null)
+  }
+
+  async function applyDetectedValues() {
+    if (!parsed?.supplier || !parsed.partNumber) return
+    const { supplier: vendor, partNumber: sku } = parsed
+    const id = ++request.current
+    setSupplier(vendor)
+    setPartNumber(sku)
+    const local = findExistingImportedComponent(components, vendor, sku) ?? pilotPart(vendor, sku)
+    if (local) {
+      setLookup(local)
       return
     }
 
-    if (parsed.supplier) {
-      setSupplier(parsed.supplier)
-    }
-
-    if (parsed.partNumber) {
-      setPartNumber(parsed.partNumber)
-      setName((current) => current || parsed.partNumber)
+    setLookup('loading')
+    try {
+      const index = await loadPublishedCatalogIndex()
+      if (id !== request.current) return
+      const match = findExistingImportedComponent(index.components, vendor, sku)
+      setLookup(match ?? 'missing')
+    } catch {
+      if (id === request.current) setLookup('offline')
     }
   }
 
@@ -59,41 +95,64 @@ export default function ProductLinkImportModal({ onClose }: Props) {
       return
     }
 
-    if (duplicate) {
+    if (loading || duplicate || !validPrice) {
       return
     }
 
-    addComponent(
-      buildImportedComponent(
-        {
-          supplier,
-          partNumber,
-          name,
-          widthMm: width,
-          heightMm: height,
-          priceCents: Number.isFinite(priceDollars)
-            ? Math.round(priceDollars * 100)
-            : 0,
-          url: parsed?.normalizedUrl ?? url.trim(),
-          notes,
-        },
-        components,
-      ),
+    const linkMismatch = parsed?.supplier && parsed.partNumber &&
+      (parsed.supplier !== supplier || parsed.partNumber !== partNumber.trim().toUpperCase())
+    const imported = buildImportedComponent(
+      {
+        supplier,
+        partNumber,
+        name,
+        widthMm: width,
+        heightMm: height,
+        priceCents: Number.isFinite(priceDollars)
+          ? Math.round(priceDollars * 100)
+          : 0,
+        url: linked?.url || (!linkMismatch && parsed?.normalizedUrl) || '',
+        notes,
+      },
+      components,
     )
+    if (linked) {
+      imported.category = linked.category
+      imported.specs = linked.specs
+      imported.notes = notes.trim() || linked.notes || ''
+      if (!price) {
+        imported.priceLocked = false
+        imported.priceCents = listed ? linked.priceCents : 0
+        imported.priceCheckedAt = linked.priceCheckedAt
+        imported.priceAsOf = linked.priceAsOf
+        imported.priceUnavailable = linked.priceUnavailable || !listed
+      }
+    }
+    if (price) imported.priceLocked = true
+    if (linked && matchesSize) {
+      imported.verticalMm = linked.verticalMm
+      imported.dimensionNote = linked.dimensionNote
+      imported.dimensionSource = linked.dimensionSource ?? 'schematic'
+      imported.anchorOffsetX = linked.anchorOffsetX
+      imported.anchorOffsetY = linked.anchorOffsetY
+    } else if (customWidth === undefined && customDepth === undefined) {
+      imported.dimensionSource = 'schematic'
+      imported.dimensionNote = 'Placeholder, confirm top-view dimensions'
+    }
+    addComponent(imported)
 
     onClose()
   }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-lg rounded-lg border border-[#445] bg-[#1e1e2e] p-6 shadow-2xl">
+      <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-lg border border-[#445] bg-[#1e1e2e] p-6 shadow-2xl">
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
             <h2 className="text-sm font-bold text-[#7eb8f7]">Import Product Link</h2>
-            <p className="mt-1 text-[10px] text-[#667]">
+            <p className="mt-1 text-[10px] text-[#9faac1]">
               Paste a Thorlabs, Newport, Coherent, or Light Conversion product URL.
-              Vendor and part number can be detected now; dimensions and price still
-              need confirmation.
+              Select Detect to fill in available details.
             </p>
           </div>
           <button
@@ -106,30 +165,38 @@ export default function ProductLinkImportModal({ onClose }: Props) {
         </div>
 
         <div className="mb-4 space-y-2">
-          <label className="text-[10px] uppercase tracking-wider text-[#667]">
+          <label className="text-[10px] uppercase tracking-wider text-[#9faac1]">
             Product URL
           </label>
           <div className="flex gap-2">
             <input
+              aria-label="Product URL"
               type="url"
               value={url}
-              onChange={(event) => setUrl(event.target.value)}
+              onChange={(event) => {
+                clearLookup()
+                setUrl(event.target.value)
+                if (lookup) {
+                  setSupplier('Custom')
+                  setPartNumber('')
+                }
+              }}
               placeholder="https://vendor.example/product/..."
               className="w-full rounded border border-[#556] bg-[#2a2a3a] px-3 py-2 text-xs text-white focus:border-[#7eb8f7] focus:outline-none"
             />
             <button
               type="button"
               onClick={applyDetectedValues}
-              disabled={!parsed}
-              className="rounded border border-[#4a7a8a] bg-[#2a3a4a] px-3 py-2 text-[10px] text-[#7eb8f7] disabled:cursor-not-allowed disabled:border-[#334] disabled:bg-[#171724] disabled:text-[#556]"
+              disabled={loading || !parsed?.supplier || !parsed.partNumber}
+              className="rounded border border-[#4a7a8a] bg-[#2a3a4a] px-3 py-2 text-[10px] text-[#7eb8f7] disabled:cursor-not-allowed disabled:border-[#334] disabled:bg-[#171724] disabled:text-[#8c9aba]"
             >
-              Detect
+              {loading ? 'Checking…' : 'Detect'}
             </button>
           </div>
-          <div className="text-[10px] text-[#556]">
-            {parsed
-              ? `Detected vendor: ${parsed.supplier ?? 'Unknown'} · Part number: ${parsed.partNumber || 'Not found in URL'}`
-              : 'Enter a valid URL to enable vendor detection.'}
+          <div className="text-[10px] text-[#8c9aba]">
+            {parsed?.supplier && parsed.partNumber
+              ? `${parsed.supplier} · ${parsed.partNumber}`
+              : 'Use a product URL with a part number or enter details manually.'}
           </div>
         </div>
 
@@ -137,7 +204,10 @@ export default function ProductLinkImportModal({ onClose }: Props) {
           <Field label="Supplier">
             <select
               value={supplier}
-              onChange={(event) => setSupplier(event.target.value as ImportSupplier)}
+              onChange={(event) => {
+                clearLookup()
+                setSupplier(event.target.value as ImportSupplier)
+              }}
               className="w-full rounded border border-[#556] bg-[#2a2a3a] px-2 py-2 text-xs text-white focus:border-[#7eb8f7] focus:outline-none"
             >
               <option value="Custom">Custom</option>
@@ -152,7 +222,10 @@ export default function ProductLinkImportModal({ onClose }: Props) {
             <input
               type="text"
               value={partNumber}
-              onChange={(event) => setPartNumber(event.target.value.toUpperCase())}
+              onChange={(event) => {
+                clearLookup()
+                setPartNumber(event.target.value.toUpperCase())
+              }}
               className="w-full rounded border border-[#556] bg-[#2a2a3a] px-2 py-2 text-xs text-white focus:border-[#7eb8f7] focus:outline-none"
             />
           </Field>
@@ -173,7 +246,7 @@ export default function ProductLinkImportModal({ onClose }: Props) {
               step="0.01"
               value={price}
               onChange={(event) => setPrice(event.target.value)}
-              placeholder="USD"
+              placeholder={listed ? '$' + (linked.priceCents / 100).toFixed(2) + ' · linked' : 'USD'}
               className="w-full rounded border border-[#556] bg-[#2a2a3a] px-2 py-2 text-xs text-white focus:border-[#7eb8f7] focus:outline-none"
             />
           </Field>
@@ -189,7 +262,7 @@ export default function ProductLinkImportModal({ onClose }: Props) {
             />
           </Field>
 
-          <Field label="Height">
+          <Field label="Depth">
             <input
               type="number"
               min="0"
@@ -217,9 +290,19 @@ export default function ProductLinkImportModal({ onClose }: Props) {
           </div>
         ) : null}
 
-        <div className="mt-4 rounded border border-[#334] bg-[#171724] px-3 py-2 text-[10px] text-[#667]">
-          Automatic price/dimension extraction needs a server-side importer or synced
-          catalog. This modal gives you a link-assisted manual import path now.
+        <div role="status" className="mt-4 space-y-1 rounded border border-[#334] bg-[#171724] px-3 py-2 text-[11px] text-[#a7bad3]">
+          {loading && <p>Looking up the exact part number…</p>}
+          {lookup === 'offline' && <p>Catalog unavailable. Enter the details manually or try Detect again.</p>}
+          {lookup === 'missing' && <p>No exact catalog match. Enter the details manually.</p>}
+          {matchesSize ? (
+            <p>{dimensionLabels[linked.dimensionSource ?? 'schematic']}
+              {linked.dimensionNote && ' · ' + linked.dimensionNote}</p>
+          ) : <p>Confirm top-view width and depth in mm.</p>}
+          {linked && !duplicate && <p>{listed
+            ? 'US list price $' + (linked.priceCents / 100).toFixed(2) + (asOf ? ' · ' + asOf.slice(0, 10) : '')
+              + (linked.priceUnavailable ? ' · last known' : '')
+            : 'No list price available'}</p>}
+          {!duplicate && <p>{validPrice ? 'Enter a quote to lock the price.' : 'Enter a nonnegative price.'}</p>}
         </div>
 
         <div className="mt-6 flex justify-end gap-2">
@@ -234,13 +317,14 @@ export default function ProductLinkImportModal({ onClose }: Props) {
             type="button"
             onClick={handleImport}
             disabled={
+              loading || !validPrice ||
               !partNumber.trim() ||
               !name.trim() ||
               !(Number.parseFloat(widthMm) > 0) ||
               !(Number.parseFloat(heightMm) > 0) ||
               Boolean(duplicate)
             }
-            className="rounded border border-[#7eb8f7] bg-[#2a3a4a] px-4 py-2 text-xs text-[#7eb8f7] transition-colors disabled:cursor-not-allowed disabled:border-[#334] disabled:bg-[#171724] disabled:text-[#556]"
+            className="rounded border border-[#7eb8f7] bg-[#2a3a4a] px-4 py-2 text-xs text-[#7eb8f7] transition-colors disabled:cursor-not-allowed disabled:border-[#334] disabled:bg-[#171724] disabled:text-[#8c9aba]"
           >
             Add To Library
           </button>
@@ -259,7 +343,7 @@ function Field({
 }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[10px] uppercase tracking-wider text-[#667]">
+      <span className="text-[10px] uppercase tracking-wider text-[#9faac1]">
         {label}
       </span>
       {children}

@@ -1,13 +1,15 @@
 # Contributing
 
-Issues and pull requests are welcome for bug reports, documentation fixes, and small improvements.
+Issues and pull requests are welcome. This standalone project receives periodic updates from the LabTools Studio editor. Changes here do not automatically deploy to the hosted site.
 
-This public repository is a copy/export of the optical table layout app maintained with the LabTools Studio website. For larger changes, open an issue first so the change can be coordinated with the maintained source of truth.
+Fork the repository, follow the [local setup](README.md#run-locally) and create a branch for your changes. Keep the static build usable without server credentials or any other repository.
 
-Before submitting a change, run:
+Run these checks from the repository root before opening a pull request.
 
-```bash
+```sh
+npm run lint
 npm test
 npm run build
-npm run lint
 ```
+
+For editor changes, try a saved layout and the `?pilot=1` demo. For catalog changes, include the supplier, model, date and source of new measurements or prices. See [catalog maintenance](docs/catalog.md).

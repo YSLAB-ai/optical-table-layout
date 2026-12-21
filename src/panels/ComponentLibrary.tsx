@@ -4,6 +4,8 @@ import type { Assembly, Component } from '../types'
 import AssemblyEditorModal from '../modals/AssemblyEditorModal'
 import DrawComponentModal from '../modals/DrawComponentModal'
 import ProductLinkImportModal from '../modals/ProductLinkImportModal'
+import { isPilotDemo } from '../utils/autosave'
+import { pilotParts } from '../utils/pilot'
 import { useStore } from '../store'
 import { buildDrawnComponent } from '../utils/canvasTools'
 import { getPopularShelfItems, rankCatalogSearchResults } from '../utils/catalog'
@@ -58,6 +60,7 @@ export default function ComponentLibrary() {
   const hasRequestedCatalogIndex = useRef(false)
   const isMounted = useRef(true)
   const [openSections, setOpenSections] = useState({
+    pilot: isPilotDemo,
     popularThorlabs: false,
     popularNewport: false,
     custom: false,
@@ -68,6 +71,7 @@ export default function ComponentLibrary() {
   const isSearching = query.length > 0
 
   useEffect(() => {
+    isMounted.current = true
     return () => {
       isMounted.current = false
     }
@@ -98,6 +102,14 @@ export default function ComponentLibrary() {
       })
   }, [isSearching])
 
+  // Reuse the merged index while typing. The remote catalog contains tens of thousands of rows.
+  const searchable = useMemo(() => isSearching
+    ? mergePublishedCatalogSearchSources(
+        components.filter((component) => component.isBuiltIn && component.supplier !== 'Custom'),
+        [...remoteCatalogComponents, ...pilotParts],
+      )
+    : [], [components, isSearching, remoteCatalogComponents])
+
   const {
     catalogComponents,
     catalogResults,
@@ -116,13 +128,7 @@ export default function ComponentLibrary() {
     return {
       catalogComponents: builtInVendorCatalogComponents,
       catalogResults: isSearching
-        ? rankCatalogSearchResults(
-            mergePublishedCatalogSearchSources(
-              builtInVendorCatalogComponents,
-              remoteCatalogComponents,
-            ),
-            query,
-          )
+        ? rankCatalogSearchResults(searchable, query)
         : [],
       myComponents: isSearching
         ? userLibraryComponents.filter((component) =>
@@ -141,7 +147,7 @@ export default function ComponentLibrary() {
         'Newport',
       ),
     }
-  }, [assemblies, components, isSearching, query, remoteCatalogComponents])
+  }, [assemblies, components, isSearching, query, searchable])
 
   const isSectionOpen = (
     key: keyof typeof openSections,
@@ -227,7 +233,7 @@ export default function ComponentLibrary() {
         <div className="mt-1 text-[9px] text-[#556]">
           {isSearching
             ? `${catalogResults.length} catalog matches`
-            : `${catalogComponents.length} published catalog items`}
+            : `${catalogComponents.length} parts loaded`}
         </div>
         {isSearching && catalogIndexStatus === 'loading' ? (
           <div className="mt-1 text-[9px] text-[#667]">
@@ -249,9 +255,23 @@ export default function ComponentLibrary() {
       </div>
       <div className="flex-1 overflow-y-auto">
         {isSearching ? (
-          <SearchResultsSection components={catalogResults} />
+          <SearchResultsSection key={query} components={catalogResults} />
         ) : (
           <>
+            {isPilotDemo && <LibrarySection
+              title="Thorlabs pilot"
+              count={pilotParts.length}
+              open={openSections.pilot}
+              onToggle={() => toggleSection('pilot')}
+            >
+              {pilotParts.map(part => (
+                <ComponentItem
+                  key={part.id}
+                  component={components.find(item => item.id === part.id) ?? part}
+                  showSearchMeta
+                />
+              ))}
+            </LibrarySection>}
             <LibrarySection
               title="Popular Thorlabs"
               count={popularThorlabs.length}
@@ -364,6 +384,7 @@ function ComponentList({ components }: { components: Component[] }) {
 }
 
 function SearchResultsSection({ components }: { components: Component[] }) {
+  const [limit, setLimit] = useState(100)
   return (
     <div className="border-b border-[#222]">
       <div className="flex items-center gap-2 bg-[#161622] px-2 py-1 text-[9px] uppercase tracking-widest text-[#556]">
@@ -375,7 +396,7 @@ function SearchResultsSection({ components }: { components: Component[] }) {
           No catalog items matched your search.
         </div>
       ) : (
-        components.map((component) => (
+        components.slice(0, limit).map((component) => (
           <ComponentItem
             key={component.id}
             component={component}
@@ -383,6 +404,15 @@ function SearchResultsSection({ components }: { components: Component[] }) {
             showSearchMeta
           />
         ))
+      )}
+      {components.length > limit && (
+        <button
+          type="button"
+          className="w-full py-2 text-[11px] text-[#9abef6] hover:bg-[#202838]"
+          onClick={() => setLimit((current) => current + 100)}
+        >
+          Show {Math.min(100, components.length - limit)} more results
+        </button>
       )}
     </div>
   )

@@ -14,6 +14,12 @@ describe('parseProductUrl', () => {
     })
   })
 
+  it('resolves SKU paths before query parameters, including mixed thread variants', () => {
+    expect(parseProductUrl('https://www.thorlabs.com/item/AOK7_M-P01?pn=other')?.partNumber).toBe('AOK7/M-P01')
+    expect(parseProductUrl('https://www.newport.com/p/BD-3--16')?.partNumber).toBe('BD-3/16')
+    expect(parseProductUrl('https://www.newport.com/p/%XX')).toBeNull()
+  })
+
   it('parses a Thorlabs pn query parameter', () => {
     const parsed = parseProductUrl(
       'https://www.thorlabs.com/newgrouppage9.cfm?objectgroup_ID=1492&pn=KM100C',

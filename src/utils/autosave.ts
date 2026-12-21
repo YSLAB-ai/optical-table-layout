@@ -1,6 +1,9 @@
 import type { LayoutState } from '../types'
 
-export const AUTOSAVE_KEY = 'opticsLayout_autosave'
+// Keep demo edits isolated from the regular layout, including on reload.
+export const isPilotDemo = typeof location !== 'undefined' &&
+  new URLSearchParams(location.search).get('pilot') === '1'
+export const AUTOSAVE_KEY = isPilotDemo ? 'opticsLayout_pilot' : 'opticsLayout_autosave'
 
 export function saveLayout(state: LayoutState): void {
   try {

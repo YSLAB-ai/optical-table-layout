@@ -8,23 +8,31 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
     "preview": "vite preview",
+    "start:prices": "node server.mjs",
+    "test": "vitest run && npm run test:catalog",
+    "test:catalog": "node --test tests/*.test.mjs",
+    "lint": "eslint .",
+    "sync:pilot": "node scripts/sync-pilot.mjs",
     "sync:thorlabs:sitemap": "node scripts/sync-thorlabs-sitemap.mjs",
     "sync:thorlabs:catalog": "node scripts/sync-thorlabs-sitemap.mjs",
     "sync:newport:sitemap": "node scripts/sync-newport-sitemap.mjs",
-    "sync:vendors:snapshot": "node scripts/sync-vendor-links.mjs --input scripts/vendor/sample-product-pages.json --out src/data/generated/vendorSnapshot.ts --catalog-index-out public/catalog/vendorCatalogIndex.json",
-    "sync:catalog:weekly": "node scripts/publish-catalog.mjs --input scripts/vendor/sample-product-pages.json --out src/data/generated/vendorSnapshot.ts --catalog-index-out public/catalog/vendorCatalogIndex.json --sitemap-out .catalog-cache/thorlabs-catalog.json --newport-out .catalog-cache/newport-catalog.json --max-pages 5000 --newport-max-pages 1024",
+    "sync:vendors:snapshot": "node scripts/sync-vendor-links.mjs --input scripts/vendor/sample-product-pages.json --out src/data/generated/vendorSnapshot.ts --catalog-index-out .catalog-cache/snapshot.json",
+    "sync:catalog:weekly": "npm run catalog:prices",
+    "sync:catalog:discover": "node scripts/publish-catalog.mjs --input scripts/vendor/sample-product-pages.json --out src/data/generated/vendorSnapshot.ts --catalog-index-out .catalog-cache/discovered.json --sitemap-out .catalog-cache/thorlabs-catalog.json --newport-out .catalog-cache/newport-catalog.json --max-pages 5000 --newport-max-pages 1024",
     "sync:vendors:weekly": "npm run sync:catalog:weekly",
-    "test": "vitest run",
     "test:watch": "vitest",
-    "test:ui": "vitest --ui"
+    "test:ui": "vitest --ui",
+    "catalog:populate": "node scripts/populate-optics.mjs",
+    "catalog:prices": "node scripts/check-us-prices.mjs && node scripts/check-newport-prices.mjs && node scripts/populate-optics.mjs"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "konva": "^10.2.3",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-konva": "^19.2.3",
+    "sirv": "^3.0.2",
     "zustand": "^5.0.12"
   },
   "devDependencies": {

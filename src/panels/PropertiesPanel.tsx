@@ -1,8 +1,9 @@
+import { productUrl } from '../utils/pilot'
 import { useStore } from '../store'
 import {
   canConvertHoleStackToAssembly,
   resolvePlacementSummary,
-  summarizeHoleComponentStack,
+  summarizeHoleStack,
 } from '../utils/assembly'
 
 function formatPrice(cents: number): string {
@@ -177,13 +178,13 @@ export default function PropertiesPanel() {
   }
 
   const summary = resolvePlacementSummary(placement, components, assemblies)
-  const stackedHoleItems =
-    summary?.kind === 'component'
-      ? summarizeHoleComponentStack(placement.id, placements, components)
-      : []
-  const canMakeAssembly =
-    summary?.kind === 'component' &&
-    canConvertHoleStackToAssembly(placements, placement.id)
+  const part = placement.type === 'component'
+    ? components.find(candidate => candidate.id === placement.refId) : undefined
+  const href = productUrl(part?.url)
+  const canMakeAssembly = canConvertHoleStackToAssembly(placements, placement.id)
+  const stackedHoleItems = canMakeAssembly
+    ? summarizeHoleStack(placement.id, placements, components, assemblies)
+    : []
 
   if (!summary) {
     return null
@@ -205,7 +206,16 @@ export default function PropertiesPanel() {
 
       <div className="space-y-2 text-[10px]">
         <Row label="Width" value={`${summary.widthMm} mm`} />
-        <Row label="Height" value={`${summary.heightMm} mm`} />
+        <Row label="Depth" value={`${summary.heightMm} mm`} />
+        {part?.verticalMm && (
+          <Row label="Height" value={part.verticalMm + ' mm'} />
+        )}
+        {part && (part.dimensionSource === 'schematic' || (!part.dimensionSource && part.isBuiltIn)) && (
+          <p className="text-[#a7bad3]">Schematic outline · physical size unverified</p>
+        )}
+        {part?.dimensionNote && (
+          <p className="text-[#a7bad3]">{part.dimensionNote}</p>
+        )}
         <Row
           label="Position"
           value={`(${placement.x.toFixed(1)}, ${placement.y.toFixed(1)}) mm`}
@@ -234,24 +244,26 @@ export default function PropertiesPanel() {
 
         <Row
           label="Price"
-          value={formatPrice(summary.totalCents)}
+          value={summary.totalCents > 0 || part?.priceLocked ? formatPrice(summary.totalCents) : 'Unpriced'}
           valueClass="text-[#88c988]"
         />
 
         {canMakeAssembly ? (
           <div className="rounded border border-[#32405c] bg-[#171f2f] px-2 py-2 text-[10px] text-[#94a4c6]">
             <div className="mb-1 font-semibold text-[#cfe0ff]">
-              Components On This Hole
+              {stackedHoleItems.some((item) => item.type === 'assembly')
+                ? 'Items on this hole'
+                : 'Components On This Hole'}
             </div>
             <div className="space-y-1">
               {stackedHoleItems.map((item) => (
                 <div
-                  key={item.refId}
+                  key={`${item.type}-${item.refId}`}
                   className="flex items-start justify-between gap-2"
                 >
                   <div className="min-w-0">
                     <div className="truncate text-[#c6d4f0]">
-                      {item.partNumber}
+                      {item.type === 'assembly' ? 'Subassembly' : item.partNumber}
                     </div>
                     <div className="truncate text-[#7b8aa8]">{item.name}</div>
                   </div>
@@ -300,14 +312,10 @@ export default function PropertiesPanel() {
           </div>
         ) : null}
 
-        {summary.kind === 'component' &&
-        components.find((candidate) => candidate.id === placement.refId)?.url ? (
+        {href ? (
           <div>
             <a
-              href={
-                components.find((candidate) => candidate.id === placement.refId)
-                  ?.url
-              }
+              href={href}
               target="_blank"
               rel="noreferrer"
               className="text-[10px] text-[#7eb8f7] underline"

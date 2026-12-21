@@ -1,20 +1,8 @@
-import { serializeLayoutForPersistence, useStore } from '../store'
 import type { LayoutState } from '../types'
-import { AUTOSAVE_KEY } from '../utils/autosave'
-
-function downloadJson(state: LayoutState) {
-  const date = new Date().toISOString().slice(0, 10)
-  const blob = new Blob([JSON.stringify(state, null, 2)], {
-    type: 'application/json',
-  })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-
-  anchor.href = url
-  anchor.download = `layout-${date}.json`
-  anchor.click()
-  URL.revokeObjectURL(url)
-}
+import { serializeLayoutForPersistence, useStore } from '../store'
+import AiExport from '../modals/AiExport'
+import { downloadFile } from '../utils/download'
+import { AUTOSAVE_KEY, isPilotDemo } from '../utils/autosave'
 
 export default function Toolbar() {
   const activeTool = useStore((state) => state.activeTool)
@@ -23,7 +11,10 @@ export default function Toolbar() {
   const replaceLayout = useStore((state) => state.replaceLayout)
 
   const handleSave = () => {
-    downloadJson(serializeLayoutForPersistence(useStore.getState()))
+    const layout = serializeLayoutForPersistence(useStore.getState())
+    const date = new Date().toISOString().slice(0, 10)
+    const file = new Blob([JSON.stringify(layout, null, 2)], { type: 'application/json' })
+    downloadFile(file, `layout-${date}.json`)
   }
 
   const handleLoad = () => {
@@ -53,7 +44,9 @@ export default function Toolbar() {
 
   const handleFreshStart = () => {
     const confirmed = window.confirm(
-      'Clear the current autosaved layout and start from a blank table?',
+      isPilotDemo
+        ? 'Discard your changes to the pilot and restore the ten-part example?'
+        : 'Clear the current autosaved layout and start from a blank table?',
     )
 
     if (!confirmed) {
@@ -90,7 +83,7 @@ export default function Toolbar() {
 
   return (
     <div className="flex h-10 flex-shrink-0 items-center gap-2 border-b border-[#334] bg-[#1a1a2e] px-3">
-      <span className="mr-2 text-sm font-bold text-[#7eb8f7]">OpticsLayout</span>
+      <span className="mr-2 text-sm font-bold text-[#7eb8f7]">OpticsLayout{isPilotDemo && ' · Demo'}</span>
 
       {toolButton('select', 'Select')}
       {toolButton('draw', 'Draw')}
@@ -125,7 +118,7 @@ export default function Toolbar() {
         onClick={handleFreshStart}
         className="rounded border border-[#5a3840] bg-[#22151a] px-2 py-1 text-[10px] text-[#d08b96] hover:bg-[#2b1b21]"
       >
-        Fresh Start
+        {isPilotDemo ? 'Reset demo' : 'Fresh Start'}
       </button>
       <button
         type="button"
@@ -134,6 +127,7 @@ export default function Toolbar() {
       >
         Save JSON
       </button>
+      <AiExport onDownload={handleSave} />
     </div>
   )
 }

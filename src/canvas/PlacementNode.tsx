@@ -71,7 +71,13 @@ export default function PlacementNode({
       offsetX={pxW / 2}
       offsetY={pxH / 2}
       draggable={activeTool === 'select'}
-      onClick={() => {
+      onClick={(event) => {
+        // Konva also emits a click on secondary-button release. Keep the
+        // stage's click-to-dismiss handler from closing the menu we just opened.
+        if (isSecondaryContextMenuGesture(event.evt)) {
+          event.cancelBubble = true
+          return
+        }
         if (activeTool === 'select') {
           onSelect()
         }
@@ -83,6 +89,7 @@ export default function PlacementNode({
       }}
       onMouseDown={(event) => {
         if (isSecondaryContextMenuGesture(event.evt)) {
+          event.cancelBubble = true
           handleSecondaryContextMenu(event.evt)
         }
       }}

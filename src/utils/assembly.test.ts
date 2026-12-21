@@ -6,10 +6,10 @@ import {
   buildAssemblyInspectionTree,
   canConvertHoleStackToAssembly,
   expandAssemblyComponents,
-  getSameHoleComponentPlacements,
+  getSameHolePlacements,
   getAssemblySummary,
   resolvePlacementSummary,
-  summarizeHoleComponentStack,
+  summarizeHoleStack,
 } from './assembly'
 
 const post: Component = {
@@ -154,38 +154,54 @@ const stackedPlacements: Placement[] = [
 ]
 
 describe('assembly utilities', () => {
-  it('finds only component placements stacked on the same hole as the clicked placement', () => {
-    const stacked = getSameHoleComponentPlacements('p2', stackedPlacements)
+  it('finds loose parts and assemblies on the same hole', () => {
+    const stacked = getSameHolePlacements('p2', stackedPlacements)
 
-    expect(stacked.map((placement) => placement.id)).toEqual(['p1', 'p2', 'p4'])
+    expect(stacked.map((placement) => placement.id)).toEqual(['p1', 'p2', 'p4', 'p5'])
   })
 
-  it('folds duplicate component placements into assembly items with quantities', () => {
+  it('folds duplicate items without flattening subassemblies', () => {
     const items = buildAssemblyItemsFromPlacements(
-      getSameHoleComponentPlacements('p1', stackedPlacements),
+      getSameHolePlacements('p1', stackedPlacements),
     )
 
     expect(items).toEqual([
       { type: 'component', refId: 'post', quantity: 2 },
       { type: 'component', refId: 'holder', quantity: 1 },
+      { type: 'assembly', refId: 'base', quantity: 1 },
     ])
   })
 
-  it('treats a same-hole stack as eligible only when at least two components are present', () => {
+  it('keeps an assembly and a component with the same id separate', () => {
+    const items = buildAssemblyItemsFromPlacements([
+      stackedPlacements[0],
+      { ...stackedPlacements[4], refId: 'post' },
+    ])
+    expect(items).toEqual([
+      { type: 'component', refId: 'post', quantity: 1 },
+      { type: 'assembly', refId: 'post', quantity: 1 },
+    ])
+  })
+
+  it('allows clicking either item in a stack but excludes singles and unsnapped items', () => {
     expect(canConvertHoleStackToAssembly(stackedPlacements, 'p1')).toBe(true)
     expect(canConvertHoleStackToAssembly(stackedPlacements, 'p3')).toBe(false)
-    expect(canConvertHoleStackToAssembly(stackedPlacements, 'p5')).toBe(false)
+    expect(canConvertHoleStackToAssembly(stackedPlacements, 'p5')).toBe(true)
+    const free = stackedPlacements.map((p) => ({ ...p, holeCol: undefined, holeRow: undefined }))
+    expect(canConvertHoleStackToAssembly(free, 'p1')).toBe(false)
   })
 
   it('groups same-hole components by refId for stacked-hole display', () => {
-    const grouped = summarizeHoleComponentStack(
+    const grouped = summarizeHoleStack(
       'p1',
       stackedPlacements,
       components,
+      assemblies,
     )
 
     expect(grouped).toEqual([
       {
+        type: 'component',
         refId: 'post',
         partNumber: 'RS1',
         name: 'Post 1"',
@@ -193,11 +209,19 @@ describe('assembly utilities', () => {
         totalCents: 1320,
       },
       {
+        type: 'component',
         refId: 'holder',
         partNumber: 'PH1',
         name: 'Post Holder',
         quantity: 1,
         totalCents: 1420,
+      },
+      {
+        type: 'assembly',
+        refId: 'base',
+        name: 'Post Base',
+        quantity: 1,
+        totalCents: 2080,
       },
     ])
   })

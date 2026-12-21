@@ -1,3 +1,5 @@
+import ProductLink from './ProductLink'
+import { useCatalogPrices } from './useCatalogPrices'
 import { useStore } from '../store'
 import { findPlacementOverlaps } from '../utils/collisions'
 import { computeBom, grandTotalCents } from '../utils/bom'
@@ -35,6 +37,8 @@ export default function BomStrip() {
   const showBomDrawer = useStore((state) => state.showBomDrawer)
   const setShowBomDrawer = useStore((state) => state.setShowBomDrawer)
   const lines = computeBom(placements, components, assemblies)
+  const priceCheck = useCatalogPrices(lines)
+  const unpriced = lines.filter(line => line.unitCents <= 0 && !line.priceLocked).length
   const totalQty = lines.reduce((sum, line) => sum + line.quantity, 0)
   const totalCents = grandTotalCents(lines)
   const overlaps = findPlacementOverlaps(placements, components, assemblies)
@@ -101,8 +105,9 @@ export default function BomStrip() {
           {placements.length} placements · {totalQty} parts
         </span>
         <span className="font-semibold text-[#88c988]">
-          Est. total: ${(totalCents / 100).toFixed(2)}
+          {unpriced ? 'Priced subtotal' : 'Est. total'}: ${(totalCents / 100).toFixed(2)}
         </span>
+        {unpriced > 0 && <span className="text-[#edbd7a]">{unpriced} unpriced {unpriced === 1 ? 'line' : 'lines'}</span>}
         {overlaps.length > 0 ? (
           <span className="rounded border border-[#5a3840] bg-[#22151a] px-2 py-0.5 text-[9px] text-[#d08b96]">
             {overlaps.length} overlap{overlaps.length === 1 ? '' : 's'}
@@ -134,11 +139,34 @@ export default function BomStrip() {
             >
               Export SVG
             </button>
+            {!priceCheck.live && (
+              <span className="ml-auto text-[#a7bad3]">Saved prices · USD</span>
+            )}
+            {priceCheck.available > 0 && (
+              <>
+                <button
+                  type="button"
+                  disabled={priceCheck.busy}
+                  onClick={priceCheck.refresh}
+                  title="Check linked Thorlabs and Newport US list prices. Recent checks are cached."
+                  className="ml-auto rounded border border-[#447755] bg-[#1b362d] px-2 py-1 text-[11px] text-[#a6e5be] disabled:opacity-60"
+                >
+                  {priceCheck.busy ? 'Checking prices…' : 'Refresh prices'}
+                </button>
+                <span role="status" className={priceCheck.failed.length ? 'text-[#edbd7a]' : 'text-[#a7bad3]'}>
+                  {priceCheck.failed.length
+                    ? 'Check failed for ' + priceCheck.failed.slice(0, 3).join(', ') +
+                      (priceCheck.failed.length > 3 ? ' and ' + (priceCheck.failed.length - 3) + ' more' : '') +
+                      '. Previous values kept.'
+                    : 'US list · ' + priceCheck.available + ' linked · USD'}
+                </span>
+              </>
+            )}
           </div>
 
-          <div className="overflow-x-auto rounded border border-[#273142]">
+          <div className="max-h-[35vh] overflow-auto rounded border border-[#273142]">
             <table className="min-w-full border-collapse text-left text-[10px]">
-              <thead className="bg-[#141b28] text-[#8091b2]">
+              <thead className="sticky top-0 bg-[#141b28] text-[#8091b2]">
                 <tr>
                   <th className="px-2 py-2">Part #</th>
                   <th className="px-2 py-2">Name</th>
@@ -146,6 +174,7 @@ export default function BomStrip() {
                   <th className="px-2 py-2">Qty</th>
                   <th className="px-2 py-2">Unit</th>
                   <th className="px-2 py-2">Total</th>
+                  <th className="px-2 py-2">Price checked</th>
                 </tr>
               </thead>
               <tbody>
@@ -154,13 +183,23 @@ export default function BomStrip() {
                     key={line.componentId}
                     className="border-t border-[#222c3d] text-[#c6d4f0]"
                   >
-                    <td className="px-2 py-2 text-[#7eb8f7]">{line.partNumber}</td>
+                    <td className="whitespace-nowrap px-2 py-2 text-[11px] text-[#7eb8f7]">
+                      <ProductLink url={line.url} partNumber={line.partNumber} />
+                    </td>
                     <td className="px-2 py-2">{line.name}</td>
                     <td className="px-2 py-2 text-[#7b8aa8]">{line.supplier}</td>
                     <td className="px-2 py-2">{line.quantity}</td>
-                    <td className="px-2 py-2">${(line.unitCents / 100).toFixed(2)}</td>
+                    <td className="px-2 py-2 tabular-nums">
+                      {line.unitCents > 0 || line.priceLocked ? '$' + (line.unitCents / 100).toFixed(2) :
+                        <span className="text-[#edbd7a]">Unpriced</span>}
+                    </td>
                     <td className="px-2 py-2 text-[#88c988]">
-                      ${(line.totalCents / 100).toFixed(2)}
+                      {line.unitCents > 0 || line.priceLocked ? '$' + (line.totalCents / 100).toFixed(2) : '—'}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-2 text-[#a7bad3]" title={line.priceCheckedAt}>
+                      {line.priceLocked ? 'Manual' : line.priceCheckedAt
+                        ? new Date(line.priceCheckedAt).toLocaleDateString()
+                        : line.priceAsOf ? 'Catalog · ' + line.priceAsOf.slice(0, 10) : '—'}
                     </td>
                   </tr>
                 ))}

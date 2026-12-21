@@ -15,12 +15,15 @@ import type {
   TableConfig,
 } from '../types'
 import { DEFAULT_TABLE_CONFIG } from '../types'
-import { debouncedSave, loadLayout } from '../utils/autosave'
+import quickParts from '../data/generated/quickParts.json'
+import { pilotLayout } from '../utils/pilotLayout'
+import { debouncedSave, isPilotDemo, loadLayout } from '../utils/autosave'
 import {
   buildAssemblyItemsFromPlacements,
-  getSameHoleComponentPlacements,
+  getExcludedSubassemblyIds,
+  getSameHolePlacements,
 } from '../utils/assembly'
-import { normalizeComponent, relinkLayoutToCatalog } from '../utils/catalog'
+import { buildCatalogKey, normalizeComponent, relinkLayoutToCatalog } from '../utils/catalog'
 
 const BUILT_IN_COMPONENTS = [
   ...THORLABS_CATALOG,
@@ -29,13 +32,28 @@ const BUILT_IN_COMPONENTS = [
   ...LIGHT_CONVERSION_CATALOG,
   ...GENERATED_VENDOR_SNAPSHOT,
 ]
-const NORMALIZED_BUILT_IN_COMPONENTS = BUILT_IN_COMPONENTS.map(normalizeComponent)
+// Keep stable built-in IDs and curated categories, but never use starter prices
+// in preference to the same supplier's checked record.
+const shelf = new Map(Object.entries(quickParts)) as Map<string, Partial<Component>>
+const NORMALIZED_BUILT_IN_COMPONENTS = BUILT_IN_COMPONENTS.map(part => {
+  const match = shelf.get(part.supplier + ':' + part.partNumber)
+  if (!match) return normalizeComponent({ ...part, dimensionSource: 'schematic' })
+  return normalizeComponent({
+    ...part, ...match,
+    id: part.id, category: part.partNumber === 'M-U100' ? 'Other' : part.category,
+    color: part.color, source: part.source,
+    name: match.name === part.partNumber && part.source?.kind !== 'snapshot' ? part.name : match.name || part.name,
+    // Preserve the original planning outline if no real measurement exists.
+    widthMm: match.dimensionSource === 'schematic' ? part.widthMm : match.widthMm ?? part.widthMm,
+    heightMm: match.dimensionSource === 'schematic' ? part.heightMm : match.heightMm ?? part.heightMm,
+  })
+})
 export const BUILT_IN_COMPONENT_CATALOG_KEYS = new Set(
   NORMALIZED_BUILT_IN_COMPONENTS
     .map((component) => component.source.catalogKey)
     .filter((catalogKey): catalogKey is string => Boolean(catalogKey)),
 )
-const saved = loadLayout()
+const saved = loadLayout() ?? (isPilotDemo ? pilotLayout() : null)
 const savedLayout = saved
   ? relinkLayoutToCatalog(saved, NORMALIZED_BUILT_IN_COMPONENTS)
   : null
@@ -69,17 +87,15 @@ function mergeCatalogAndUserComponents({
   catalogComponents: Component[]
   userComponents: Component[]
 }): Component[] {
-  const normalizedCatalog = dedupeCatalogComponents(catalogComponents)
-  const catalogComponentIds = new Set(normalizedCatalog.map((component) => component.id))
-  const dedupedUserComponents = userComponents
-    .map(normalizeComponent)
-    .filter(
-      (component) =>
-        !component.isBuiltIn &&
-        !catalogComponentIds.has(component.id),
-    )
-
-  return [...normalizedCatalog, ...dedupedUserComponents]
+  const byId = new Map(
+    dedupeCatalogComponents(catalogComponents).map((component) => [component.id, component]),
+  )
+  // A full-index part can be marked built-in without being in the bundled catalog.
+  // Relinking leaves its saved snapshot here if offline or if it has local overrides.
+  for (const component of userComponents) {
+    byId.set(component.id, normalizeComponent(component))
+  }
+  return [...byId.values()]
 }
 
 function collectReferencedComponentIds(
@@ -144,6 +160,7 @@ export function serializeLayoutForPersistence(
 }
 
 export interface AppState {
+  layoutRevision: number
   table: TableConfig
   setTable: (config: TableConfig) => void
 
@@ -193,6 +210,7 @@ export interface AppState {
 
 export const useStore = create<AppState>()(
   subscribeWithSelector((set) => ({
+    layoutRevision: 0,
     table: savedLayout?.table ?? DEFAULT_TABLE_CONFIG,
     setTable: (config) => set({ table: config }),
 
@@ -214,10 +232,19 @@ export const useStore = create<AppState>()(
       })),
     hydratePublishedCatalogIndex: (publishedComponents) =>
       set((state) => {
-        const normalizedPublished = publishedComponents.map(normalizeComponent)
+        // Only the small set of referenced SKUs needs to be merged with the
+        // bundled catalog. The full search index contains tens of thousands.
+        const referenced = collectReferencedComponentIds(state.placements, state.assemblies)
+        const needed = new Set(
+          state.components
+            .filter((component) => referenced.has(component.id))
+            .map((component) => buildCatalogKey(component.supplier, component.partNumber)),
+        )
         const availableCatalog = dedupeCatalogComponents([
           ...NORMALIZED_BUILT_IN_COMPONENTS,
-          ...normalizedPublished,
+          ...publishedComponents.filter((component) =>
+            needed.has(buildCatalogKey(component.supplier, component.partNumber)),
+          ),
         ])
         const relinkedLayout = relinkLayoutToCatalog(
           {
@@ -257,18 +284,26 @@ export const useStore = create<AppState>()(
     addAssembly: (assembly) =>
       set((state) => ({ assemblies: [...state.assemblies, assembly] })),
     updateAssembly: (id, patch) =>
-      set((state) => ({
-        assemblies: state.assemblies.map((assembly) =>
-          assembly.id === id ? { ...assembly, ...patch } : assembly,
-        ),
-      })),
+      set((state) => {
+        if (patch.items) {
+          const excluded = getExcludedSubassemblyIds(id, state.assemblies)
+          if (patch.items.some((item) => item.type === 'assembly' && excluded.has(item.refId))) {
+            return state
+          }
+        }
+        return {
+          assemblies: state.assemblies.map((assembly) =>
+            assembly.id === id ? { ...assembly, ...patch, id } : assembly,
+          ),
+        }
+      }),
     removeAssembly: (id) =>
       set((state) => ({
         assemblies: state.assemblies.filter((assembly) => assembly.id !== id),
       })),
     convertHoleStackToAssembly: (placementId, name) =>
       set((state) => {
-        const stackedPlacements = getSameHoleComponentPlacements(
+        const stackedPlacements = getSameHolePlacements(
           placementId,
           state.placements,
         )
@@ -294,7 +329,7 @@ export const useStore = create<AppState>()(
           y: anchor.y,
           holeCol: anchor.holeCol,
           holeRow: anchor.holeRow,
-          rotation: 0,
+          rotation: anchor.rotation,
           label: assembly.name,
         }
 
@@ -353,7 +388,7 @@ export const useStore = create<AppState>()(
     activeTool: 'select',
     showTableConfig: !savedLayout,
     exportStagePng: null,
-    showBomDrawer: false,
+    showBomDrawer: isPilotDemo,
 
     setSelected: (id, type) => set({ selectedId: id, selectedType: type }),
     setActiveTool: (tool) => set({ activeTool: tool }),
@@ -385,13 +420,14 @@ export const useStore = create<AppState>()(
         }
       }),
     replaceLayout: (layout) =>
-      set(() => {
+      set((state) => {
         const relinkedLayout = relinkLayoutToCatalog(
           layout,
           NORMALIZED_BUILT_IN_COMPONENTS,
         )
 
         return {
+          layoutRevision: state.layoutRevision + 1,
           table: relinkedLayout.table,
           components: mergeCatalogAndUserComponents({
             catalogComponents: NORMALIZED_BUILT_IN_COMPONENTS,
